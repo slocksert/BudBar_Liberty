@@ -24,7 +24,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           FLAGS=""
-          case "${GITHUB_REF_NAME}" in v0.*) FLAGS="--prerelease" ;; esac
+          case "${GITHUB_REF_NAME}" in *-*) FLAGS="--prerelease" ;; esac
           NOTES=".github/release-notes/${GITHUB_REF_NAME}.md"
           if [ -f "$NOTES" ]; then
             NOTES_ARGS="--notes-file $NOTES"
