@@ -23,6 +23,7 @@ final class AppModel: ObservableObject {
 
     private var connector: BudsConnector
     private var transport: BudsTransport?
+    private var earbudsModel: EarbudsModel = .d1202
     private var parser = PacketStreamParser(direction: .inbound)
     private var failureCount = 0
     private var lastStateRequest = Date.distantPast
@@ -45,7 +46,7 @@ final class AppModel: ObservableObject {
     var isConnected: Bool { phase == .connected && state != nil }
 
     var deviceTitle: String {
-        guard let name = selectedDevice?.name else { return "Budbar" }
+        guard let name = selectedDevice?.name else { return "BudBar Liberty" }
         return name.replacingOccurrences(of: "Soundcore ", with: "")
     }
 
@@ -68,8 +69,8 @@ final class AppModel: ObservableObject {
     }
 
     var menuBarSymbol: String {
-        guard isConnected, let modes = state?.soundModes else { return "earbuds" }
-        switch modes.ambient {
+        guard isConnected, let ambient = state?.soundModes.ambient else { return "earbuds" }
+        switch ambient {
         case .noiseCanceling: return "waveform.slash"
         case .transparency: return "ear.and.waveform"
         case .normal: return "earbuds"
@@ -154,6 +155,7 @@ final class AppModel: ObservableObject {
     private func adopt(_ transport: BudsTransport) {
         self.transport?.close()
         self.transport = transport
+        earbudsModel = transport.model
         parser = PacketStreamParser(direction: .inbound)
         transport.onData = { [weak self] bytes in self?.handle(bytes) }
         transport.onClose = { [weak self] in self?.connectionClosed() }
@@ -193,7 +195,7 @@ final class AppModel: ObservableObject {
 
     private func requestState() {
         lastStateRequest = Date()
-        send(D1202Packets.requestState)
+        send(SoundcorePackets.requestState)
     }
 
     private func send(_ packet: Packet) {
@@ -207,16 +209,16 @@ final class AppModel: ObservableObject {
     private func handle(_ bytes: [UInt8]) {
         for packet in parser.append(bytes) {
             switch packet.command {
-            case D1202Packets.stateUpdateCommand:
-                guard let update = D1202.parseStateUpdate(body: packet.body) else {
+            case SoundcorePackets.stateUpdateCommand:
+                guard let update = earbudsModel.parseStateUpdate(body: packet.body) else {
                     fail(BudsError.unsupportedLayout)
                     return
                 }
                 state = update
                 failureCount = 0
                 phase = .connected
-            case D1202Packets.soundModesUpdateCommand:
-                if var current = state, let modes = SoundModes(bytes: packet.body) {
+            case SoundcorePackets.soundModesUpdateCommand:
+                if var current = state, let modes = earbudsModel.parseSoundModes(body: packet.body) {
                     current.soundModes = modes
                     state = current
                 }
@@ -228,15 +230,37 @@ final class AppModel: ObservableObject {
 
     // MARK: Changing settings
 
+    func setAmbient(_ mode: AmbientSoundMode) {
+        update { $0.setAmbient(mode) }
+    }
+
+    /// Ignored when the connected earbuds aren't a D1202 model.
+    func updateD1202(_ change: (inout SoundModes) -> Void) {
+        update { modes in
+            guard case .d1202(var current) = modes else { return }
+            change(&current)
+            modes = .d1202(current)
+        }
+    }
+
+    /// Ignored when the connected earbuds aren't a Liberty 4 Pro.
+    func updateA3954(_ change: (inout A3954SoundModes) -> Void) {
+        update { modes in
+            guard case .a3954(var current) = modes else { return }
+            change(&current)
+            modes = .a3954(current)
+        }
+    }
+
     /// Updates the screen right away, then tells the earbuds. The earbuds' own reply corrects us if they disagree.
-    func update(_ change: (inout SoundModes) -> Void) {
+    private func update(_ change: (inout DeviceSoundModes) -> Void) {
         guard var current = state, phase == .connected else { return }
         var modes = current.soundModes
         change(&modes)
         guard modes != current.soundModes else { return }
         current.soundModes = modes
         state = current
-        send(D1202Packets.setSoundModes(modes))
+        send(SoundcorePackets.setSoundModes(modes))
     }
 
     func hapticTick() {

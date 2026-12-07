@@ -7,6 +7,7 @@
 
 import Foundation
 import IOBluetooth
+import SoundcoreProtocol
 
 private let sppUUID: [UInt8] = [
     0x00, 0x00, 0x11, 0x01, 0x00, 0x00, 0x10, 0x00, 0x80, 0x00, 0x00, 0x80, 0x5F, 0x9B, 0x34, 0xFB,
@@ -45,17 +46,19 @@ final class RFCOMMConnector: BudsConnector {
             guard io.openConnection() == 0 else { throw BudsError.deviceNotFound }
         }
 
-        let channelID = try await selectChannelID(for: io)
+        let (channelID, serviceModel) = try await selectChannel(for: io)
+        // Unknown models fall back to D1202, the layout Budbar was first written for.
+        let model = serviceModel ?? EarbudsModel(deviceName: device.name) ?? .d1202
 
         do {
-            let transport = RFCOMMTransport(device: io, channelID: channelID)
+            let transport = RFCOMMTransport(device: io, channelID: channelID, model: model)
             try await transport.open()
             return transport
         } catch let error as BudsError {
             guard case .timedOut = error, cycleBasebandOnTimeout else { throw error }
             // The channel can get stuck "not open" until the baseband link is cycled once.
             try await cycleBaseband(io)
-            let retry = RFCOMMTransport(device: io, channelID: channelID)
+            let retry = RFCOMMTransport(device: io, channelID: channelID, model: model)
             try await retry.open()
             return retry
         }
@@ -75,7 +78,8 @@ final class RFCOMMConnector: BudsConnector {
 
     // MARK: Service lookup
 
-    private func selectChannelID(for device: IOBluetoothDevice) async throws -> BluetoothRFCOMMChannelID {
+    /// The model is nil when the earbuds only offer the generic serial port service.
+    private func selectChannel(for device: IOBluetoothDevice) async throws -> (BluetoothRFCOMMChannelID, EarbudsModel?) {
         var records = cachedRecords(of: device)
         if records.isEmpty {
             // macOS only fills its SDP cache on demand. Not done on every connect because the query
@@ -85,7 +89,8 @@ final class RFCOMMConnector: BudsConnector {
         }
 
         let uuids = records.flatMap { serviceClassUUIDs(of: $0) }
-        let chosen = uuids.first(where: isSoundcoreVendorUUID) ?? sppUUID
+        let vendor = uuids.first(where: isSoundcoreVendorUUID)
+        let chosen = vendor ?? sppUUID
 
         let record: IOBluetoothSDPServiceRecord? = chosen.withUnsafeBytes { raw in
             let sdpUUID = IOBluetoothSDPUUID(bytes: raw.baseAddress, length: raw.count)
@@ -95,7 +100,7 @@ final class RFCOMMConnector: BudsConnector {
 
         var channelID: BluetoothRFCOMMChannelID = 0
         guard record.getRFCOMMChannelID(&channelID) == 0 else { throw BudsError.serviceNotFound }
-        return channelID
+        return (channelID, vendor.flatMap { EarbudsModel(serviceUUID: $0) })
     }
 
     private func cachedRecords(of device: IOBluetoothDevice) -> [IOBluetoothSDPServiceRecord] {
@@ -169,6 +174,7 @@ private final class SDPQueryDelegate: NSObject {
 final class RFCOMMTransport: NSObject, BudsTransport {
     var onData: (([UInt8]) -> Void)?
     var onClose: (() -> Void)?
+    let model: EarbudsModel
 
     private let device: IOBluetoothDevice
     private let channelID: BluetoothRFCOMMChannelID
@@ -176,9 +182,10 @@ final class RFCOMMTransport: NSObject, BudsTransport {
     private var openContinuation: CheckedContinuation<Void, Error>?
     private var isOpen = false
 
-    init(device: IOBluetoothDevice, channelID: BluetoothRFCOMMChannelID) {
+    init(device: IOBluetoothDevice, channelID: BluetoothRFCOMMChannelID, model: EarbudsModel) {
         self.device = device
         self.channelID = channelID
+        self.model = model
         super.init()
     }
 

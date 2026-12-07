@@ -5,69 +5,131 @@ import SoundcoreProtocol
 
 /// Options that belong to whichever mode is active.
 struct ModeDetail: View {
-    @EnvironmentObject private var model: AppModel
-    let modes: SoundModes
+    let modes: DeviceSoundModes
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            switch modes.ambient {
-            case .noiseCanceling:
-                SegmentedRow(
-                    title: "Noise cancelling",
-                    options: NoiseCancelingMode.allCases,
-                    selection: modes.noiseCanceling,
-                    label: { $0.title },
-                    onSelect: { value in model.update { $0.noiseCanceling = value } }
-                )
-
-                switch modes.noiseCanceling {
-                case .manual:
-                    StrengthControl(
-                        value: Int(modes.manualStrength),
-                        tint: AmbientSoundMode.noiseCanceling.tint,
-                        onSelect: { level in model.update { $0.manualStrength = UInt8(level) } }
-                    )
-                case .multiScene:
-                    SegmentedRow(
-                        title: "Scene",
-                        options: MultiSceneMode.allCases,
-                        selection: modes.multiScene,
-                        label: { $0.title },
-                        onSelect: { value in model.update { $0.multiScene = value } }
-                    )
-                case .adaptive:
-                    EmptyView()
-                }
-
-                Toggle(isOn: Binding(
-                    get: { modes.windNoiseSuppression },
-                    set: { value in model.update { $0.windNoiseSuppression = value } }
-                )) {
-                    Text("Wind noise reduction")
-                        .font(.system(size: 12.5))
-                }
-                .toggleStyle(.switch)
-                .controlSize(.small)
-
-            case .transparency:
-                SegmentedRow(
-                    title: "Transparency",
-                    options: TransparencyMode.allCases,
-                    selection: modes.transparency,
-                    label: { $0.title },
-                    onSelect: { value in model.update { $0.transparency = value } }
-                )
-
-            case .normal:
-                Text("Noise cancelling and transparency are off.")
-                    .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
+            switch modes {
+            case .d1202(let modes):
+                D1202ModeDetail(modes: modes)
+            case .a3954(let modes):
+                A3954ModeDetail(modes: modes)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .card()
-        .animation(Metrics.spring, value: modes.ambient)
-        .animation(Metrics.spring, value: modes.noiseCanceling)
+        .animation(Metrics.spring, value: modes)
+    }
+}
+
+private struct D1202ModeDetail: View {
+    @EnvironmentObject private var model: AppModel
+    let modes: SoundModes
+
+    var body: some View {
+        switch modes.ambient {
+        case .noiseCanceling:
+            SegmentedRow(
+                title: "Noise cancelling",
+                options: NoiseCancelingMode.allCases,
+                selection: modes.noiseCanceling,
+                label: { $0.title },
+                onSelect: { value in model.updateD1202 { $0.noiseCanceling = value } }
+            )
+
+            switch modes.noiseCanceling {
+            case .manual:
+                StrengthControl(
+                    value: Int(modes.manualStrength),
+                    tint: AmbientSoundMode.noiseCanceling.tint,
+                    onSelect: { level in model.updateD1202 { $0.manualStrength = UInt8(level) } }
+                )
+            case .multiScene:
+                SegmentedRow(
+                    title: "Scene",
+                    options: MultiSceneMode.allCases,
+                    selection: modes.multiScene,
+                    label: { $0.title },
+                    onSelect: { value in model.updateD1202 { $0.multiScene = value } }
+                )
+            case .adaptive:
+                EmptyView()
+            }
+
+            WindNoiseToggle(isOn: modes.windNoiseSuppression) { value in
+                model.updateD1202 { $0.windNoiseSuppression = value }
+            }
+
+        case .transparency:
+            SegmentedRow(
+                title: "Transparency",
+                options: TransparencyMode.allCases,
+                selection: modes.transparency,
+                label: { $0.title },
+                onSelect: { value in model.updateD1202 { $0.transparency = value } }
+            )
+
+        case .normal:
+            NormalModeNote()
+        }
+    }
+}
+
+private struct A3954ModeDetail: View {
+    @EnvironmentObject private var model: AppModel
+    let modes: A3954SoundModes
+
+    var body: some View {
+        switch modes.ambient {
+        case .noiseCanceling:
+            StrengthControl(
+                value: modes.noiseCancelingStrength ?? 0,
+                tint: AmbientSoundMode.noiseCanceling.tint,
+                onSelect: { level in model.updateA3954 { $0.setNoiseCancelingStrength(level) } }
+            )
+            WindNoiseToggle(isOn: modes.windNoiseSuppression) { value in
+                model.updateA3954 { $0.windNoiseSuppression = value }
+            }
+
+        case .transparency:
+            StrengthControl(
+                value: modes.transparencyStrength ?? 0,
+                tint: AmbientSoundMode.transparency.tint,
+                onSelect: { level in model.updateA3954 { $0.setTransparencyStrength(level) } }
+            )
+
+        case .normal:
+            NormalModeNote()
+
+        case nil:
+            Text(modes.isAirplaneMode
+                 ? "Airplane mode is on. Pick a mode above to leave it."
+                 : "The earbuds are in a mode BudBar Liberty doesn't know.")
+                .font(.system(size: 12))
+                .foregroundStyle(.secondary)
+        }
+    }
+}
+
+private struct WindNoiseToggle: View {
+    let isOn: Bool
+    let onChange: (Bool) -> Void
+
+    var body: some View {
+        Toggle(isOn: Binding(get: { isOn }, set: onChange)) {
+            Text("Wind noise reduction")
+                .font(.system(size: 12.5))
+        }
+        .toggleStyle(.switch)
+        .controlSize(.small)
+    }
+}
+
+private struct NormalModeNote: View {
+    var body: some View {
+        Text("Noise cancelling and transparency are off.")
+            .font(.system(size: 12))
+            .foregroundStyle(.secondary)
     }
 }
 

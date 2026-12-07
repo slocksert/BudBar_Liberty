@@ -4,18 +4,18 @@
 <dict>
     <key>CFBundleDevelopmentRegion</key><string>en</string>
     <key>CFBundleExecutable</key><string>Budbar</string>
-    <key>CFBundleIdentifier</key><string>com.thegreatopensource.budbar</string>
+    <key>CFBundleIdentifier</key><string>com.slocksert.budbar-liberty</string>
     <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
     <key>CFBundleIconFile</key><string>AppIcon</string>
-    <key>CFBundleName</key><string>Budbar</string>
-    <key>CFBundleDisplayName</key><string>Budbar</string>
+    <key>CFBundleName</key><string>BudBar Liberty</string>
+    <key>CFBundleDisplayName</key><string>BudBar Liberty</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>0.1.0</string>
+    <key>CFBundleShortVersionString</key><string>0.2.0</string>
     <key>CFBundleVersion</key><string>1</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>LSUIElement</key><true/>
     <key>NSHighResolutionCapable</key><true/>
     <key>NSBluetoothAlwaysUsageDescription</key>
-    <string>Budbar talks to your Soundcore earbuds over Bluetooth to switch noise cancelling modes and show battery levels.</string>
+    <string>BudBar Liberty talks to your Soundcore earbuds over Bluetooth to switch noise cancelling modes and show battery levels.</string>
 </dict>
 </plist>

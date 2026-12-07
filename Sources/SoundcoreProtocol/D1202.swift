@@ -113,43 +113,6 @@ public struct SoundModes: Equatable, Sendable {
     }
 }
 
-public struct Battery: Equatable, Sendable {
-    /// 10 to 100 in steps of 10. The earbuds report ten levels.
-    public var percent: Int
-    public var isCharging: Bool
-
-    public init(percent: Int, isCharging: Bool = false) {
-        self.percent = percent
-        self.isCharging = isCharging
-    }
-}
-
-public struct StateUpdate: Equatable, Sendable {
-    public var hostIsLeft: Bool
-    public var twsConnected: Bool
-    /// nil when that earbud is not present (reported as 255).
-    public var left: Battery?
-    public var right: Battery?
-    public var caseBattery: Battery?
-    public var soundModes: SoundModes
-
-    public init(
-        hostIsLeft: Bool = true,
-        twsConnected: Bool = true,
-        left: Battery? = nil,
-        right: Battery? = nil,
-        caseBattery: Battery? = nil,
-        soundModes: SoundModes = SoundModes()
-    ) {
-        self.hostIsLeft = hostIsLeft
-        self.twsConnected = twsConnected
-        self.left = left
-        self.right = right
-        self.caseBattery = caseBattery
-        self.soundModes = soundModes
-    }
-}
-
 public enum D1202 {
     /// Offsets into the body of a state update packet (command 0x01 0x01).
     /// Derived by adding up the field sizes of OpenSCQ30's D1202StateUpdatePacket:
@@ -169,7 +132,7 @@ public enum D1202 {
 
     static let absentLevel: UInt8 = 255
 
-    /// Levels are 0...9 on the wire, shown as 10...100 percent.
+    /// Levels are 0...9 on the wire, shown as 10...100 percent. The earbuds report ten levels.
     static func battery(level: UInt8, charging: UInt8?) -> Battery? {
         guard level != absentLevel else { return nil }
         let percent = min(Int(level) + 1, 10) * 10
@@ -194,7 +157,7 @@ public enum D1202 {
             left: battery(level: body[Layout.leftLevel], charging: body[Layout.leftCharging]),
             right: battery(level: body[Layout.rightLevel], charging: body[Layout.rightCharging]),
             caseBattery: battery(level: body[Layout.caseLevel], charging: nil),
-            soundModes: modes
+            soundModes: .d1202(modes)
         )
     }
 
@@ -214,20 +177,5 @@ public enum D1202 {
             body[Layout.soundModes + offset] = byte
         }
         return body
-    }
-}
-
-public enum D1202Packets {
-    public static let requestStateCommand = Command(0x01, 0x01)
-    public static let stateUpdateCommand = Command(0x01, 0x01)
-    public static let setSoundModesCommand = Command(0x06, 0x81)
-    public static let soundModesUpdateCommand = Command(0x06, 0x01)
-
-    public static var requestState: Packet {
-        Packet(command: requestStateCommand)
-    }
-
-    public static func setSoundModes(_ modes: SoundModes) -> Packet {
-        Packet(command: setSoundModesCommand, body: modes.bytes)
     }
 }

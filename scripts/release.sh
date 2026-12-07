@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds a universal (Apple silicon + Intel) Budbar.app and zips it into dist/.
+# Builds a universal (Apple silicon + Intel) "BudBar Liberty.app" and zips it into dist/.
 # Usage: scripts/release.sh [version]   (defaults to the latest git tag)
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -10,7 +10,7 @@ VERSION="${VERSION#v}"
 swift build -c release --arch arm64 --arch x86_64
 BIN="$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path)/Budbar"
 
-APP="build/Budbar.app"
+APP="build/BudBar Liberty.app"
 rm -rf "$APP" dist
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" dist
 cp "$BIN" "$APP/Contents/MacOS/Budbar"
@@ -21,7 +21,7 @@ plutil -replace CFBundleVersion -string "$VERSION" "$APP/Contents/Info.plist"
 
 codesign --force --sign - "$APP"
 
-ZIP="dist/Budbar-$VERSION.zip"
+ZIP="dist/BudBar_Liberty-$VERSION.zip"
 ditto -c -k --sequesterRsrc --keepParent "$APP" "$ZIP"
-(cd dist && shasum -a 256 "Budbar-$VERSION.zip" > "Budbar-$VERSION.zip.sha256")
+(cd dist && shasum -a 256 "BudBar_Liberty-$VERSION.zip" > "BudBar_Liberty-$VERSION.zip.sha256")
 echo "Built $ZIP"

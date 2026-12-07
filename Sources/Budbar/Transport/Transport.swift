@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import Foundation
+import SoundcoreProtocol
 
 struct BudsDevice: Identifiable, Hashable {
     /// Bluetooth address as macOS writes it, for example "A4-C1-39-D6-27-F4".
@@ -34,7 +35,7 @@ enum BudsError: LocalizedError {
         case .noResponse:
             return "Connected, but the earbuds didn't report their state."
         case .unsupportedLayout:
-            return "These earbuds sent data in a layout Budbar doesn't understand yet."
+            return "These earbuds sent data in a layout BudBar Liberty doesn't understand yet."
         }
     }
 }
@@ -43,6 +44,8 @@ enum BudsError: LocalizedError {
 /// its callbacks on the main thread.
 @MainActor
 protocol BudsTransport: AnyObject {
+    /// Which message layout to use when talking over this pipe.
+    var model: EarbudsModel { get }
     var onData: (([UInt8]) -> Void)? { get set }
     var onClose: (() -> Void)? { get set }
     func send(_ bytes: [UInt8]) throws

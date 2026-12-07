@@ -32,5 +32,5 @@ jobs:
             NOTES_ARGS="--generate-notes"
           fi
           gh release create "${GITHUB_REF_NAME}" dist/* \
-            --title "Budbar ${GITHUB_REF_NAME}" \
+            --title "BudBar Liberty ${GITHUB_REF_NAME}" \
             $NOTES_ARGS $FLAGS

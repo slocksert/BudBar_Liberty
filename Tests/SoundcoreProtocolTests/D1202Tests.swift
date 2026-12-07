@@ -37,7 +37,7 @@ final class D1202Tests: XCTestCase {
     func testSetSoundModesPacketBytes() {
         // 5 marker + 2 command + 2 length + 8 body + 1 checksum = 18 (0x12)
         XCTAssertEqual(
-            D1202Packets.setSoundModes(sample).encoded(),
+            SoundcorePackets.setSoundModes(.d1202(sample)).encoded(),
             [0x08, 0xEE, 0x00, 0x00, 0x00, 0x06, 0x81, 0x12, 0x00,
              2, 0x30, 1, 1, 0x01, 0, 1, 1, 0xC6]
         )
@@ -46,7 +46,7 @@ final class D1202Tests: XCTestCase {
     func testRequestStatePacketBytes() {
         // 5 + 2 + 2 + 0 + 1 = 10
         XCTAssertEqual(
-            D1202Packets.requestState.encoded(),
+            SoundcorePackets.requestState.encoded(),
             [0x08, 0xEE, 0x00, 0x00, 0x00, 0x01, 0x01, 0x0A, 0x00, 0x02]
         )
     }
@@ -58,7 +58,7 @@ final class D1202Tests: XCTestCase {
             left: Battery(percent: 80, isCharging: true),
             right: Battery(percent: 100, isCharging: false),
             caseBattery: Battery(percent: 30),
-            soundModes: sample
+            soundModes: .d1202(sample)
         )
         XCTAssertEqual(D1202.parseStateUpdate(body: D1202.buildStateBody(state)), state)
     }
@@ -68,7 +68,7 @@ final class D1202Tests: XCTestCase {
             left: Battery(percent: 50),
             right: nil,
             caseBattery: nil,
-            soundModes: sample
+            soundModes: .d1202(sample)
         )
         let parsed = D1202.parseStateUpdate(body: D1202.buildStateBody(state))
         XCTAssertNotNil(parsed?.left)
@@ -88,7 +88,7 @@ final class D1202Tests: XCTestCase {
     }
 
     func testStateBodyLayoutPutsSoundModesAtExpectedOffset() {
-        let body = D1202.buildStateBody(StateUpdate(soundModes: sample))
+        let body = D1202.buildStateBody(StateUpdate(soundModes: .d1202(sample)))
         XCTAssertEqual(Array(body[119..<127]), sample.bytes)
     }
 }

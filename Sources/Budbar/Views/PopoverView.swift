@@ -88,7 +88,7 @@ struct SettingsMenu: View {
                 set: { model.setDemoMode($0) }
             ))
             Divider()
-            Button("Quit Budbar") { NSApplication.shared.terminate(nil) }
+            Button("Quit BudBar Liberty") { NSApplication.shared.terminate(nil) }
                 .keyboardShortcut("q")
         } label: {
             Image(systemName: "ellipsis.circle")
@@ -110,7 +110,7 @@ struct FooterView: View {
                 .font(.system(size: 10))
                 .foregroundStyle(.tertiary)
             Spacer(minLength: 8)
-            Link("GitHub", destination: URL(string: "https://github.com/The-Great-Open-Source/Budbar")!)
+            Link("GitHub", destination: URL(string: "https://github.com/slocksert/BudBar_Liberty")!)
                 .font(.system(size: 10, weight: .medium))
         }
     }

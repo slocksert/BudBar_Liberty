@@ -6,7 +6,8 @@ import SoundcoreProtocol
 /// Control Center style tiles: a round icon button with a label underneath.
 struct ModePicker: View {
     @EnvironmentObject private var model: AppModel
-    let selected: AmbientSoundMode
+    /// nil when the earbuds are in a mode none of the tiles stand for.
+    let selected: AmbientSoundMode?
     @Namespace private var highlight
 
     var body: some View {
@@ -16,7 +17,7 @@ struct ModePicker: View {
                     guard mode != selected else { return }
                     model.hapticTick()
                     withAnimation(Metrics.spring) {
-                        model.update { $0.ambient = mode }
+                        model.setAmbient(mode)
                     }
                 } label: {
                     VStack(spacing: 8) {
